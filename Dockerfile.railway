@@ -1,0 +1,33 @@
+# Build stage para el frontend
+FROM node:18-alpine AS frontend-builder
+
+WORKDIR /app/client
+COPY client/package*.json ./
+RUN npm install
+COPY client/ ./
+RUN npm run build
+
+# Build stage para el backend
+FROM node:18-alpine AS backend
+
+WORKDIR /app
+
+# Instalar dependencias del backend
+COPY package*.json ./
+RUN npm install --omit=dev
+
+# Copiar código del backend
+COPY src/ ./src/
+
+# Copiar frontend compilado
+COPY --from=frontend-builder /app/public ./public
+
+# Puerto
+EXPOSE 4000
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=3s --start-period=10s --retries=3 \
+  CMD wget --no-verbose --tries=1 --spider http://localhost:4000/health || exit 1
+
+# Iniciar
+CMD ["node", "src/app.js"]
